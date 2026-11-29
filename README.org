@@ -3,7 +3,7 @@
 #+email: jjbigorra@gmail.com
 #+language: en
 
-[[https://jointhefreeworld.org/ggg/dist/emacs-lisp.svg]] [[https://jointhefreeworld.org/ggg/dist/license-mit.svg]]
+[[./badges/emacs-lisp.svg]] [[./badges/license-mit.svg]]
 
 * What is modusregel?
 :PROPERTIES:

@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file. Changes are
 
 This project adheres loosely to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
 
-* Unreleased
+* 0.11.0 (2026-11-30)
 
 This release is about the shape of the package rather than of the mode line: the
 one file became six, and a command that says what the line is drawing was added.

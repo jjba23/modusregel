@@ -1,3 +1,15 @@
+elpa-modusregel (0.11.0-1) unstable; urgency=medium
+
+  * The package is six files -- core, mouse, elements, context,
+    integrations -- so a copy of modusregel.el alone no longer loads it;
+    install the package or copy all six.
+  * New command: M-x modusregel-describe reports what each element of the
+    mode line draws in the current buffer, and which ones draw nothing.
+  * The gate byte-compiles and checkdocs every file, and the packaging
+    installs the whole package.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:35:50 +0100
+
 elpa-modusregel (0.10.0-1) unstable; urgency=medium
 
   * The mode line reacts to the mouse: every element a click can act on says

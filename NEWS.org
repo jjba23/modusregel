@@ -158,3 +158,9 @@ Read this only if you keep your own copy of the mode line format; the defaults n
 - *If you added a symbol of your own to ~modusregel-format~*, mark it before it will draw: ~(put 'your-element 'risky-local-variable t)~. Without it, the mode line ignores the ~:eval~ forms and the text properties of its value, and draws an empty string.
 - *If you customized ~modusregel-leading-str~ or another element and reloaded the package to see it*, reloading is no longer necessary: a change is drawn at the next redisplay.
 - *If you used ~vc-face~ or ~buffer-position-face~ yourself*, note that they do not exist; the faces of this package no longer name them.
+* 0.11.2 (2026-11-30)
+
+** Changed
+
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+

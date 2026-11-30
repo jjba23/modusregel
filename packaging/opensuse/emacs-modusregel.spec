@@ -16,7 +16,7 @@
 #
 
 Name:           emacs-modusregel
-Version:        0.9.3
+Version:        0.9.5
 Release:        0
 Summary:        Mode line customizations for Emacs
 License:        MIT

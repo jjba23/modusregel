@@ -1,3 +1,15 @@
+elpa-modusregel (0.10.0-1) unstable; urgency=medium
+
+  * The mode line reacts to the mouse: every element a click can act on says
+    so in its tooltip and carries the keymap that does it, with Emacs' own
+    menus behind the buffer name, the major mode, the minor modes, the branch
+    and Eglot.
+  * New elements: the lighters of the minor modes, the project the buffer
+    belongs to, the process it is running, and the input method in force.
+  * Version control keeps the state colour the theme gives it.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:27:35 +0100
+
 elpa-modusregel (0.9.5-1) unstable; urgency=medium
 
   * The badges under badges/ are the crystal-glass set of ggg 2.4.0.

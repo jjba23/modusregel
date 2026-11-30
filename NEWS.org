@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file. Changes are
 
 This project adheres loosely to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
 
-* Unreleased
+* 0.10.0 (2026-11-30)
 
 This release gives the mode line a mouse, and the context a mode line is asked
 about: the lighters of the minor modes, the project a buffer belongs to, the

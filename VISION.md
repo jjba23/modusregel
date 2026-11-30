@@ -8,19 +8,24 @@ should say and currently does not.
 
 ## Where modusregel is today
 
-One file, `modusregel.el`, 380 lines, Emacs 29.1 and later,
-`lexical-binding: t`, MIT, no dependencies at all. `modusregel-mode` is a global
-minor mode that makes `modusregel-format` the default `mode-line-format` and puts
-back the previous value when disabled, remembering it exactly once so that
-enabling twice cannot record the package's own format as the thing to restore.
+One file, `modusregel.el`, Emacs 29.1 and later, `lexical-binding: t`, MIT, no
+dependencies at all. `modusregel-mode` is a global minor mode that makes
+`modusregel-format` the default `mode-line-format` and puts back the previous
+value when disabled, remembering it exactly once so that enabling twice cannot
+record the package's own format as the thing to restore.
 
-Seventeen elements, each a `defcustom` whose value the mode line resolves at
-redisplay: the 𝝺 lead, the remote `☍`, the buffer name, `●` for unsaved and `☡`
-for read-only, `[narrow]`, the spacers, line and column, the buffer position as a
-percentage or `Top`/`Bot`/`All`, the VC branch with the backend stripped, the
-prettified major mode, `𝌤` for Eglot, the Flymake counters, and `nyan-mode`'s cat
-as an opt-in. 32 ERT tests, a `checkdoc` gate that turns findings into a non-zero
-exit, and a byte-compile of the package *and* its suite with warnings as errors.
+Twenty-two elements, each a `defcustom` whose value the mode line resolves at
+redisplay: the 𝝺 lead, the remote `☍`, the project the buffer belongs to, the
+buffer name, `●` for unsaved and `☡` for read-only, `[narrow]`, the spacers, line
+and column, the buffer position as a percentage or `Top`/`Bot`/`All`, the VC
+branch with the backend stripped, the prettified major mode, the process the
+buffer is running, `𝌤` for Eglot, the minor mode lighters, the input method, the
+Flymake counters, and `nyan-mode`'s cat as an opt-in. Every element a click can
+act on carries Emacs' three mouse properties, so hovering explains the item and
+clicking acts on the buffer of the window the mode line belongs to, with Emacs'
+own menus reused rather than rebuilt. 44 ERT tests, a `checkdoc` gate that turns
+findings into a non-zero exit, and a byte-compile of the package *and* its suite
+with warnings as errors.
 
 Four decisions carry the package, and every idea below must survive all four.
 
@@ -35,7 +40,7 @@ format begins with `"%e"` for the same reason.
 **Everything is marked `risky-local-variable`.** A symbol whose value holds
 `:eval` forms or text properties is drawn as an empty string unless it is marked,
 and nothing announces the mistake. `modusregel--format-elements` exists to make
-that marking a loop over one list rather than seventeen scattered `put` calls,
+that marking a loop over one list rather than eighteen scattered `put` calls,
 and the suite asserts it.
 
 **Faces set height, never colour.** `modusregel-buffer-position-face` and
@@ -53,11 +58,11 @@ nobody has seen.
 
 ## The vision
 
-1. **The mode line says everything the buffer is doing.** Minor modes, a running
-   process, the project a file belongs to and the input method in force are all
-   things a user asks the mode line about, and all of them are currently invisible
-   here. Today's seventeen elements cover state and position; they do not cover
-   *context*.
+1. **The mode line says everything the buffer is doing.** The minor modes, the
+   project a file belongs to, the process being run and the input method in force
+   are now drawn; what a user still asks about and does not see is the coding
+   system and the end-of-line style, the size of the buffer, and the region while
+   it is active.
 
 2. **A buffer can choose its own elements.** The format is one default for every
    window, and the only way to vary it is to `setq` `mode-line-format` per buffer
@@ -82,11 +87,6 @@ nobody has seen.
 
 ## Features that are in scope and not built yet
 
-- **Minor-mode lighters.** The format has no `mode-line-modes` equivalent, so
-  `flymake-mode`, region highlighting or any package's lighter never appears. The
-  hard part is drawing `minor-mode-alist` entries — arbitrary strings and lists,
-  often already propertised — without breaking the rule that an element says
-  nothing when it has nothing to say.
 - **A right-aligned tail.** `mode-line-format` can align with a `(space
   :align-to ...)` construct, and this package draws left to right only. The hard
   part is making alignment a placeable element rather than a change to every other
@@ -95,13 +95,15 @@ nobody has seen.
   `mode-line-format` — exists and is documented, but there is no supported way to
   express it as a policy. The hard part is a shape that is not a second
   configuration system.
-- **`project.el` in the mode line.** A project's name is one call to
-  `project-current` and `project-name`, and the element does not exist. The hard
-  part is nothing; it is here to be picked up as a first contribution.
-- **A running process, and the input method.** `mode-line-process` and
-  `mode-line-input-method` are what the built-in mode line shows and this one does
-  not. The hard part is keeping each element to a couple of calls, since every
-  `:eval` runs on each redisplay.
+- **Choosing which lighters show.** The lighters are drawn through
+  `minor-mode-alist`, which means all of them. `minions`' insight, that most
+  lighters are noise, and Emacs 31's `mode-line-collapse-minor-modes`, both argue
+  for a way to keep a chosen few.
+- **The coding system, the end-of-line style and the size of the buffer.** Three
+  readouts the built-in mode line has and this one does not, and the reason
+  keeping `mode-line-mule-info` in a hand-built format is still worth it.
+- **The region, while it is active.** How many lines and characters it covers is
+  one call to `count-lines` and a subtraction, and nothing draws it.
 
 ## New features that would be worth having
 
@@ -120,15 +122,14 @@ nobody has seen.
 
 ## Contributions that would move the needle
 
-1. **A minor-mode lighters element with its tests.** It is the one thing the
-   package visibly lacks, the design question is genuinely interesting, and the
-   existing suite already has the fixture a new element must satisfy.
-2. **The MELPA recipe.** A few lines upstream and a `Package-Requires` header that
+1. **The MELPA recipe.** A few lines upstream and a `Package-Requires` header that
    is already correct; it removes the "not yet available in popular Emacs
    repositories" sentence, which is the first thing a reader meets.
-3. **A `project-name` element plus a render test.** Twenty lines end to end,
-   including the test in the terminal-running second Emacs, which is exactly the
-   shape of contribution that teaches the suite.
+2. **A right-aligned tail as a placeable element.** The one thing every other
+   mode line has and this one does not; the test suite already knows how to draw a
+   whole mode line in a terminal frame, which is how such a change is checked.
+3. **A coding-system and end-of-line element**, reusing `mode-line-coding-system-map`
+   and `mode-line-eol-desc` the way the mouse work reused the other maps.
 4. **The gallery page.** No Emacs Lisp at all, and it is what converts a reader
    comparing four mode-line packages.
 5. **A `modusregel-debug` reporter.** Small, and it answers the support question
@@ -145,17 +146,17 @@ nobody has seen.
 | `powerline` | The original, and still the reference implementation of separators: curved and slanted images, themes, and the `powerline-*` extension API. | `powerline` is a rendering layer that replaces the mode line's appearance; modusregel is a format that stays inside Emacs' own drawing, so there are no images to scale on a HiDPI frame and no separator theme to choose between. |
 | `telephone-line` | A powerline successor with hierarchical segments, subseparators and a `telephone-line-defsegment` macro. | The segment macro is more expressive than a variable when layout itself is the feature; against that, a modusregel element is placeable by name in an ordinary list, and the package is a fifth of the size. |
 | `mood-line` | A deliberately minimal mode line: a few segments, Nerd Font icons, Flymake and Eglot support, and a similar "small is good" pitch. | The closest sibling in intent. `mood-line` requires an icon font and hands you a fixed set of segments; modusregel requires no font and hands you the variables, with the `nyan-mode` cat as the only imported novelty. |
-| `smart-mode-line`, `sml-modeline` | The first "smart" mode line: hides most minor modes, abbreviates names, and adds a rich minibuffer. | `smart-mode-line`'s headline feature is hiding minor modes; modusregel draws no minor modes at all today, which is the same outcome reached by omission rather than by policy — and the reason lighters rank first below. |
+| `smart-mode-line`, `sml-modeline` | The first "smart" mode line: hides most minor modes, abbreviates names, and adds a rich minibuffer. | `smart-mode-line`'s headline feature is hiding minor modes; modusregel draws every lighter through `minor-mode-alist`, which is the opposite policy — and a way to choose the few is the next thing to build there. |
 | `moody` | Replaces the mode-line and minibuffer faces wholesale, used by CIDER, so the mode line and the minibuffer read as one surface. | `moody` is about faces; modusregel sets no colour on purpose, so the two could be combined, and a user who wants `moody`'s colour treatment should keep it rather than see it overridden. |
-| `minions` | A minor mode that removes lighters from `minor-mode-alist` so the mode line gets shorter. | `minions` is a complement, not a rival: it decides which lighters exist, and a lighters element here would decide how the survivors are drawn. |
+| `minions` | A minor mode that removes lighters from `minor-mode-alist` so the mode line gets shorter. | `minions` is a complement, not a rival: it decides which lighters exist, and `modusregel-minor-modes-expr` decides how the survivors are drawn. |
 | Emacs' built-in `mode-line-format` | The default: buffer identification, minor modes, process, position, and a documented construct language. | modusregel is that language used rather than replaced — the same `%`-constructs and `:eval` forms, with the parts named and made customizable, and no bitmap or separator anywhere. |
 
 What the others do that modusregel could still add: `doom-modeline`'s
 conditional-segment discipline is worth stealing as a principle even if the
 mechanism is not — an element that draws nothing when there is nothing to say is
 already this package's rule. `minions`' insight, that most lighters are noise, is
-the argument for a lighters element that shows a chosen few rather than all of
-them. `powerline`'s separators are the one thing that genuinely cannot be
+the argument for choosing which of them the lighters element draws, which it does
+not offer yet. `powerline`'s separators are the one thing that genuinely cannot be
 borrowed: they cost an image, a colour of their own and a HiDPI bug, which is the
 whole reason this package draws without them. `mood-line`'s icon font buys a
 visual density Unicode cannot match, and the honest answer is that it is a real
@@ -173,7 +174,7 @@ that the code around it looks right.
 ## In the long run
 
 **The mode line belongs to the theme, not to the package.** One `setq-default` and
-seventeen variables is the whole surface, and it works with the theme you already
+twenty-two variables is the whole surface, and it works with the theme you already
 chose. Every package in this space eventually grows a colour scheme; growing one
 would be the point at which modusregel stopped being the modest option.
 
@@ -185,8 +186,8 @@ private-use icon range becomes safe to assume.
 
 **Small and inspected beats large and trusted.** The package's history is a series
 of silent failures found by an audit and closed by tests that would have caught
-them; the durable asset is not the seventeen elements but the suite that will not
-let an eighteenth be wrong.
+them; the durable asset is not the twenty-two elements but the suite that will not
+let a twenty-third be wrong.
 
 ## Getting involved
 

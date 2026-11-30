@@ -19,6 +19,8 @@ This package provides a clean, simple, elegant, and beautiful mode line for Emac
 
 - *Tree-Sitter Smart Major Mode-Mapping:* prettifies major mode names, and detects ~-ts-mode~ variants (e.g., ~rust-ts-mode~) and cleans them up beautifully (e.g., ~Rust~).
 - *LSP & Flymake Ready:* Built-in, non-intrusive indicators for Eglot and Flymake counters.
+- *Context, not just state:* the project the buffer belongs to, the process it is running, the minor modes that are on and the input method in force are all drawn, and each says nothing when there is nothing to say.
+- *Mouse, where it helps:* hovering over an item says what it is and what a click does, and clicking it acts on the buffer -- toggle the modified flag, widen, open the buffer menu, the VC menu, the major mode menu, the minor mode menu -- with no new keys to learn.
 - *Complete buffer state:* unsaved changes, read-only buffers, narrowed buffers and remote files each say so, and say nothing when they have nothing to say.
 - *Lightweight & Fast:* Written in pure, efficient Emacs Lisp with performance in mind—no external dependencies.
 - *TUI/GUI Parity:* Designed to look crisp and aligned whether you are running Emacs in a terminal or a graphical window.
@@ -55,8 +57,9 @@ The mode line is drawn from ~modusregel-format~, a list of the elements below in
 
 | Element                           | Drawn                                                                                                                    |
 |-----------------------------------+--------------------------------------------------------------------------------------------------------------------------|
-| ~modusregel-leading-str~          | The 𝝺 that opens the mode line.                                                                                          |
+| ~modusregel-leading-expr~         | The 𝝺 that opens the mode line, drawn with ~modusregel-leading-str~.                                                     |
 | ~modusregel-remote-expr~          | ☍ for a buffer visiting a remote file, nothing otherwise.                                                                |
+| ~modusregel-project-expr~         | The name of the project the buffer belongs to, nothing outside a project.                                                |
 | ~modusregel-buffer-name-expr~     | The name of the buffer, in bold, with the file it visits in its tooltip.                                                 |
 | ~modusregel-buffer-modified-str~  | ● while the buffer has unsaved changes.                                                                                  |
 | ~modusregel-buffer-read-only-str~ | ☡ while the buffer is read-only.                                                                                         |
@@ -67,10 +70,86 @@ The mode line is drawn from ~modusregel-format~, a list of the elements below in
 | ~modusregel-buffer-position-expr~ | How far through the buffer the window has travelled: a percentage, or ~Top~, ~Bot~ or ~All~.                             |
 | ~modusregel-vc-expr~              | The version control branch or revision, without the name of the backend in front of it. Nothing outside version control. |
 | ~modusregel-major-mode-expr~      | The name of the major mode, prettified through ~modusregel-major-mode-alist~.                                            |
+| ~modusregel-process-expr~         | The process the buffer is running, in the words and the face the mode that runs it gives it. Nothing without a process.  |
 | ~modusregel-eglot-expr~           | 𝌤 while Eglot manages the buffer.                                                                                       |
+| ~modusregel-minor-modes-expr~     | The lighters of the minor modes that are on, drawn through ~minor-mode-alist~. Nothing when no mode has a lighter.       |
+| ~modusregel-input-method-expr~    | The input method in force, after the lighters. Nothing while no input method is on.                                      |
 | ~modusregel-flymake-expr~         | The Flymake counters, when Flymake has something to report.                                                              |
 
 There is one more element, ~modusregel-nyan-expr~, for the [[https://elpa.gnu.org/packages/nyan-mode.html][nyan-mode]] Nyan Cat indicator. It is not part of the default format, and it draws nothing unless ~nyan-mode~ is on, so it can be left in a format that is used with and without it.
+
+-------------------------------
+
+* Reacting to the mouse
+:PROPERTIES:
+:CUSTOM_ID: reacting-to-the-mouse
+:END:
+
+Every item that a click can act on says so. Hovering over it tells you what it is and what a click does, and the text is highlighted while the mouse is over it. The menus are Emacs' own -- the buffer menu, the major mode menu, the VC menu, Eglot's -- reused rather than rebuilt, so they are the ones you already know.
+
+| Item                 | Hovering says                       | Clicking                                     |
+|----------------------+-------------------------------------+----------------------------------------------|
+| 𝝺                    | what this package is                | opens the customization group                |
+| ☍                    | the TRAMP name of the directory     | opens that directory in Dired                |
+| the project name     | the directory the project is in     | finds a file in the project                  |
+| the buffer name      | the file the buffer visits          | opens the buffer menu                        |
+| ●                    | that the buffer has unsaved changes | toggles the modified flag                    |
+| ☡                    | that the buffer is read-only        | toggles ~read-only-mode~                     |
+| ~[narrow]~           | that the buffer is narrowed         | widens the buffer                            |
+| the branch           | what VC says about the file         | opens the VC menu                            |
+| the major mode       | the mode the name stands for        | opens the major mode menu                    |
+| 𝌤                    | that Eglot manages the buffer       | opens Eglot's menu                           |
+| the lighters         | that they are the minor modes       | opens the menu of the minor mode clicked     |
+| the input method     | which input method is on            | toggles it                                   |
+| the Flymake counters | how many diagnostics there are      | lists them, and the wheel moves between them |
+| the Nyan cat         | that it is Nyan Cat                 | toggles ~nyan-mode~                          |
+
+Some of them answer other buttons as well: the buffer name buries the buffer on the third, the project name opens its root in Dired on the third, the major mode describes the mode on the middle button and opens the minor modes on the third, the input method is described on the third, and the counters step to the next diagnostic on the wheel.
+
+The items that are only a readout -- the line and the column, how far through the buffer the window has travelled, and the process the buffer is running, which says what the mode that runs it says -- stay readouts: there is nothing to act on, so nothing there is highlighted.
+
+Behind each of these are the three text properties Emacs' own mode line uses for the same purpose: ~mouse-face~, which draws the highlight, ~help-echo~, the text shown while hovering, and ~local-map~, the keymap the click runs. An element of your own can carry them too:
+
+#+begin_src emacs-lisp
+(defvar my/mode-line-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-1] #'my/toggle-something-else)
+    map))
+
+(add-to-list 'modusregel-format
+             '(:eval (propertize " λ "
+                                 'mouse-face 'mode-line-highlight
+                                 'help-echo "Something else\nmouse-1: Toggle it"
+                                 'local-map my/mode-line-map)))
+#+end_src
+
+~modusregel-format~ is marked as the mode line asks, so a literal construct like this one draws as written. An element of your own that is added to the format by name, with such a construct as its value, needs the same ~risky-local-variable~ marking, or the mode line draws its text plain.
+
+-------------------------------
+
+* How it compares
+:PROPERTIES:
+:CUSTOM_ID: how-it-compares
+:END:
+
+Mode line packages come in two families, and modusregel belongs to neither by design.
+
+The first family draws its own surface. [[https://github.com/milkypostman/powerline][powerline]] and [[https://github.com/taesko/telephone-line][telephone-line]] build separators out of images or boxed text and hand you a segment API to put between them. The second fills Emacs' surface with segments of its own and expects to own the faces: [[https://github.com/seagle0128/doom-modeline][doom-modeline]] and [[https://github.com/jasonm23/emacs-mood-line][mood-line]] ask for a Nerd Font, bring their own icons and colours, and decide for you which segments show. [[https://github.com/Malabarba/smart-mode-line][smart-mode-line]] is of the second family too, and its headline feature is the opposite of a segment: it hides the minor modes.
+
+modusregel is a third thing: a ~mode-line-format~ written out of named variables, drawn by Emacs' own construct language, in characters a terminal already has and colours the theme already chose.
+
+- *Dependencies:* none beyond Emacs 29.1. No image, no icon font, no add-on package.
+- *Fonts:* the one your terminal already has -- 𝝺, ●, ☡, ☍, 𝌤 are one column wide and in every GNU/Linux console font, which is what keeps a screenshot identical to a terminal.
+- *Colours:* whatever the active theme gives the mode line. This package sets heights and never a colour, so no ~modusregel-theme~ exists and none is needed.
+- *Separators:* none. The line is spaced, not boxed, so there is nothing to scale on a HiDPI frame and no theme of separators to choose between.
+- *Drawing:* Emacs' own redisplay, through the same ~%c~ constructs and ~:eval~ forms the built-in mode line uses. No images, no timers, nothing computed per frame.
+- *Configuration:* every part of the line is a ~defcustom~ that can be moved, left out or added by name in an ordinary list; the package is one file of plain Lisp, and ~M-x customize-group RET modusregel~ shows all of it.
+- *Mouse:* hovering explains, clicking acts, and the menus are Emacs' own -- the buffer menu, the major mode menu, the minor mode menu, the VC menu, Eglot's.
+- *Parity, as of this release:* buffer name and state, position, version control, major mode, minor modes, project, process, input method, LSP and Flymake are all drawn, and everything that can be absent says nothing when it is.
+
+What the others have that this does not: right-aligned segments, a per-buffer policy for which elements are drawn, and the visual density a Nerd Font buys. Those are named in [[file:VISION.md][VISION.md]] rather than promised here.
+
+What this has of its own: no font to install and no colour of its own, so the line is the same over SSH as on a graphical frame, and a test suite that draws it in a terminal Emacs rather than trusting that it would.
 
 -------------------------------
 
@@ -239,8 +318,9 @@ The elements are ordinary variables, so a format of your own is a list of the on
   "Draw the mode line with the parts I care about."
   (setq-default mode-line-format
                 (list ""
-                      modusregel-leading-str
+                      modusregel-leading-expr
                       modusregel-remote-expr
+                      modusregel-project-expr
                       modusregel-buffer-name-expr
                       modusregel-buffer-modified-str
                       modusregel-buffer-read-only-str
@@ -253,7 +333,10 @@ The elements are ordinary variables, so a format of your own is a list of the on
                       modusregel-spacer-str
                       modusregel-vc-expr
                       modusregel-major-mode-expr
+                      modusregel-process-expr
                       modusregel-eglot-expr
+                      modusregel-minor-modes-expr
+                      modusregel-input-method-expr
                       modusregel-spacer-str
                       modusregel-flymake-expr)))
 
@@ -317,7 +400,7 @@ maak
 3. enforces ~checkdoc~, which reports findings and exits non-zero when there is one;
 4. runs the ERT suite.
 
-The suite checks the shape of the package — that every element is documented, used, marked as the mode line requires, and draws a valid construct; that every custom value matches the type it declares; that no face inherits from a face that does not exist — and then it draws the mode line, element by element and whole.
+The suite checks the shape of the package — that every element is documented, used, marked as the mode line requires, and draws a valid construct; that every custom value matches the type it declares; that no face inherits from a face that does not exist — and then it draws the mode line, element by element and whole. It also checks the mouse: that every element a click can act on carries the highlight, a help text and a keymap, that the help text names the very event that keymap binds, and that the commands behind them act on the window that was clicked rather than on whichever buffer happens to be current.
 
 That last part needs care, because ~format-mode-line~ returns an empty string in a noninteractive Emacs: those tests skip in the batch run, and the suite runs them again for real in a second Emacs given a terminal of its own, failing if any of them fails there. Nothing about the mode line is taken on trust.
 

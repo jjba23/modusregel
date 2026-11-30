@@ -11,7 +11,7 @@
 ;;   emacs -Q --batch -L . -L test -l test/modusregel-test.el \
 ;;         -f ert-run-tests-batch-and-exit
 ;;
-;; The suite is in three parts.
+;; The suite is in four parts.
 ;;
 ;; The first checks the shape of the package: that every element of
 ;; `modusregel-format' is documented, is marked as the mode line asks a
@@ -24,7 +24,12 @@
 ;; is there for: a modified or read-only or narrowed buffer, a remote
 ;; directory, a version control branch, Eglot, Flymake, Nyan.
 ;;
-;; The third draws the whole mode line.  That cannot be done here: in a
+;; The third asks the mouse of each element that answers it: that the
+;; text is highlighted while hovered, that the help text names the very
+;; event the element's keymap binds, and that the commands behind those
+;; keymaps act on the window that was clicked.
+;;
+;; The fourth draws the whole mode line.  That cannot be done here: in a
 ;; noninteractive Emacs `format-mode-line' returns an empty string, so
 ;; those tests skip, and `modusregel-test-renders-in-a-terminal' runs
 ;; them again in a second Emacs given a terminal of its own, and fails
@@ -34,6 +39,8 @@
 
 (require 'cl-lib)
 (require 'ert)
+(require 'project)                      ; for `project-find-functions'
+(require 'vc-hooks)                     ; for `vc-mode-line-map', the VC click
 (require 'modusregel)
 
 (defvar modusregel-test--directory
@@ -51,6 +58,7 @@
 ;; without a value is what makes them dynamic, so that this suite can
 ;; bind them to stand in for the packages not being there.
 (defvar eglot--managed-mode)
+(defvar eglot-menu)
 (defvar nyan-mode)
 (defvar vc-mode)
 
@@ -122,6 +130,11 @@ not drawn at all, and is what this looks for."
         (unless start (setq start index))
         (setq end (1+ index))))
     (when start (substring-no-properties string start end))))
+
+(defun modusregel-test--properties-at (string text)
+  "Return the text properties TEXT carries where it appears in STRING."
+  (let ((index (string-match-p (regexp-quote text) string)))
+    (and index (text-properties-at index string))))
 
 (defmacro modusregel-test--in-buffer (name &rest body)
   "Run BODY in a fresh, unmodified buffer called NAME, with no visited file."
@@ -325,16 +338,19 @@ which Customize reads as a value it does not know how to show."
                            'modusregel-remote-expr))))))
 
 (ert-deftest modusregel-test-buffer-name ()
-  "The name is drawn bold, and points at the file the buffer visits."
+  "The name is drawn bold, and hovering over it says which file it visits."
   (modusregel-test--in-buffer "modusregel-test-name"
     (let ((drawn (modusregel-test--drawn-value 'modusregel-buffer-name-expr)))
       (should (equal 'bold (get-text-property 0 'face (car drawn))))
-      (should-not (get-text-property 0 'help-echo (car drawn))))
+      ;; A buffer with no file says so rather than saying nothing.
+      (should (string-match-p "No file visited"
+                              (get-text-property 0 'help-echo (car drawn)))))
     (let ((buffer-file-name "/tmp/modusregel-some-file.el"))
       (let ((drawn (modusregel-test--drawn-value
                     'modusregel-buffer-name-expr)))
-        (should (equal "/tmp/modusregel-some-file.el"
-                       (get-text-property 0 'help-echo (car drawn))))))))
+        (should (string-match-p
+                 (regexp-quote "/tmp/modusregel-some-file.el")
+                 (get-text-property 0 'help-echo (car drawn))))))))
 
 (ert-deftest modusregel-test-buffer-position ()
   "The position is drawn in its own face."
@@ -370,6 +386,25 @@ which Customize reads as a value it does not know how to show."
         (should (equal "master" (substring-no-properties (car drawn))))
         (should (equal 'modusregel-vc-face (get-text-property 0 'face (car drawn))))
         (should (equal modusregel-spacer-str (cadr drawn)))))))
+
+(ert-deftest modusregel-test-vc-keeps-the-state-face ()
+  "The state VC colours is drawn under the height, not instead of it.
+
+VC puts a face on the branch that says whether the file is edited,
+conflicted or up to date; the element adds only its height to it, so the
+state keeps the colour the theme gives it."
+  (modusregel-test--in-buffer "modusregel-test-vc-state"
+    (let ((vc-mode (concat " " (propertize "Git-master"
+                                           'face 'vc-edited-state
+                                           'help-echo "Edited file"
+                                           'local-map vc-mode-line-map))))
+      (let ((drawn (modusregel-test--drawn-value 'modusregel-vc-expr)))
+        (should (equal '(modusregel-vc-face vc-edited-state)
+                       (get-text-property 0 'face (car drawn))))
+        (should (string-match-p "Edited file"
+                                (get-text-property 0 'help-echo (car drawn))))
+        (should (eq vc-mode-line-map
+                    (get-text-property 0 'local-map (car drawn))))))))
 
 (ert-deftest modusregel-test-eglot ()
   "Eglot is asked the supported question, and the old variable is honoured."
@@ -412,6 +447,265 @@ which Customize reads as a value it does not know how to show."
       (cl-letf (((symbol-function 'nyan-create) (lambda () "(>^.^<)")))
         (should (equal '("(>^.^<)")
                        (modusregel-test--drawn-value 'modusregel-nyan-expr)))))))
+
+;;; The elements that say what the buffer belongs to and what it is doing
+
+(defmacro modusregel-test--in-project (name &rest body)
+  "Run BODY in a buffer called NAME, in a project of its own.
+
+The project is the transient one `project.el' makes for a directory, put
+there by `project-find-functions' rather than found on disk, so that the
+test needs no repository."
+  (declare (indent 1) (debug t))
+  `(let* ((directory (file-name-as-directory
+                      (make-temp-file "modusregel-test-project-" t)))
+          (default-directory directory)
+          (project-find-functions (list (lambda (_directory)
+                                          (cons 'transient directory))))
+          (modusregel--project-cache nil))
+     (unwind-protect
+         (modusregel-test--in-buffer ,name ,@body)
+       (delete-directory directory t))))
+
+(ert-deftest modusregel-test-minor-modes ()
+  "The lighters of the active minor modes are drawn, with Emacs' own map.
+
+The element hands `minor-mode-alist' to the mode line rather than
+formatting it itself, so an entry draws itself and the map that belongs
+to lighters is the one Emacs keeps for them."
+  (modusregel-test--in-buffer "modusregel-test-lighters"
+    (let ((drawn (modusregel-test--drawn-value
+                  'modusregel-minor-modes-expr)))
+      (should (eq :propertize (car drawn)))
+      (should (equal (list "" 'minor-mode-alist) (cadr drawn)))
+      (let ((properties (nthcdr 2 drawn)))
+        (should (eq 'mode-line-highlight (plist-get properties 'mouse-face)))
+        (should (eq mode-line-minor-mode-keymap
+                    (plist-get properties 'local-map)))
+        (should (string-match-p "mouse-1" (plist-get properties 'help-echo))))
+      ;; The map Emacs keeps for lighters is the one that answers them.
+      (should (lookup-key (plist-get (nthcdr 2 drawn) 'local-map)
+                          (vector 'mode-line 'down-mouse-1))))))
+
+(ert-deftest modusregel-test-process ()
+  "The process of the buffer is drawn as the mode that runs it drew it."
+  (modusregel-test--in-buffer "modusregel-test-process"
+    (should-not (modusregel-test--drawn-value 'modusregel-process-expr))
+    (let ((mode-line-process (list ":run")))
+      (should (equal '(":run")
+                     (modusregel-test--drawn-value 'modusregel-process-expr))))
+    ;; A compilation puts a face and a hover text on it, and both are the
+    ;; mode's to keep: the element only shows them.
+    (let ((mode-line-process
+           (list (propertize ":exit [0]"
+                             'face 'compilation-mode-line-exit
+                             'help-echo "finished at 12:00"))))
+      (let ((drawn (modusregel-test--drawn-value 'modusregel-process-expr)))
+        (should (equal "finished at 12:00"
+                       (get-text-property 0 'help-echo (car drawn))))
+        (should (eq 'compilation-mode-line-exit
+                    (get-text-property 0 'face (car drawn))))))))
+
+(ert-deftest modusregel-test-input-method ()
+  "The input method is drawn while one is on, and clicking it toggles it."
+  (modusregel-test--in-buffer "modusregel-test-input-method"
+    (should-not (modusregel-test--drawn-value
+                 'modusregel-input-method-expr))
+    (let ((current-input-method "spanish-postfix")
+          (current-input-method-title "ES"))
+      (let ((drawn (modusregel-test--drawn-value
+                    'modusregel-input-method-expr)))
+        (should (string-match-p "ES" (substring-no-properties drawn)))
+        (should (string-match-p "spanish-postfix"
+                                (get-text-property 0 'help-echo drawn)))
+        (should (eq modusregel--input-method-map
+                    (get-text-property 0 'local-map drawn)))
+        ;; The middle and third buttons stay the ones Emacs gives them.
+        (should (commandp (lookup-key modusregel--input-method-map
+                                      (vector 'mode-line 'mouse-3)))))
+      (modusregel-test--assert-clickable 'modusregel-input-method-expr))))
+
+(ert-deftest modusregel-test-input-method-click-toggles ()
+  "Clicking the input method toggles it in the window that was clicked."
+  (let* ((window (selected-window))
+         (original (window-buffer window))
+         (buffer (get-buffer-create "modusregel-test-input-method-click"))
+         (toggled-in nil))
+    (unwind-protect
+        (progn
+          (set-window-buffer window buffer)
+          (cl-letf (((symbol-function 'toggle-input-method)
+                     (lambda (&optional _argument)
+                       (interactive)
+                       (setq toggled-in (current-buffer)))))
+            (with-current-buffer buffer
+              (modusregel-toggle-input-method
+               (modusregel-test--event window))))
+          (should (eq buffer toggled-in)))
+      (set-window-buffer window original)
+      (kill-buffer buffer))))
+
+(ert-deftest modusregel-test-project ()
+  "The project name is drawn, with its root and its commands on the mouse."
+  (modusregel-test--in-project "modusregel-test-project"
+    (let* ((project (project-current))
+           (name (project-name project))
+           (root (project-root project))
+           (drawn (modusregel-test--drawn-value 'modusregel-project-expr)))
+      (should (equal name (substring-no-properties (car drawn))))
+      (should (string-match-p (regexp-quote root)
+                              (get-text-property 0 'help-echo (car drawn))))
+      (should (eq modusregel-spacer-str (cadr drawn)))
+      (modusregel-test--assert-clickable 'modusregel-project-expr))))
+
+(ert-deftest modusregel-test-project-without-a-project ()
+  "Nothing is drawn in a buffer that belongs to no project."
+  (modusregel-test--in-buffer "modusregel-test-no-project"
+    (let ((project-find-functions nil)
+          (modusregel--project-cache nil))
+      (should-not (modusregel-test--drawn-value 'modusregel-project-expr)))))
+
+(ert-deftest modusregel-test-project-is-asked-once-per-directory ()
+  "The project is asked for once, not on every redisplay."
+  (modusregel-test--in-project "modusregel-test-project-cache"
+    (let ((asked 0))
+      (let ((project-find-functions
+             (list (lambda (directory)
+                     (setq asked (1+ asked))
+                     (cons 'transient directory)))))
+        (dotimes (_ 5) (modusregel-test--drawn-value 'modusregel-project-expr))
+        (should (= 1 asked))
+        ;; A buffer that works somewhere else is asked about again.
+        (let ((default-directory (file-name-as-directory
+                                  (make-temp-file "modusregel-elsewhere-" t))))
+          (modusregel-test--drawn-value 'modusregel-project-expr)
+          (should (= 2 asked)))))))
+
+;;; Reacting to the mouse
+
+(defun modusregel-test--event (window)
+  "Return a mode line mouse event for WINDOW, as a click would make one."
+  (list 'mode-line (list window 1 (cons 0 0) 0)))
+
+(defun modusregel-test--strings (construct)
+  "Return the strings CONSTRUCT draws, flattened.
+
+A mode line construct draws strings and lists of them; anything else --
+an image, say -- is not a string this suite can ask questions of."
+  (cond ((stringp construct) (list construct))
+        ((consp construct) (seq-mapcat #'modusregel-test--strings construct))
+        (t nil)))
+
+(defun modusregel-test--mode-line-events (map)
+  "Return the events MAP binds on the mode line."
+  (let ((events nil)
+        (sub (lookup-key map (vector 'mode-line))))
+    (when (keymapp sub)
+      (map-keymap (lambda (event _) (push event events)) sub))
+    (nreverse events)))
+
+(defun modusregel-test--assert-clickable (element)
+  "Assert that ELEMENT reacts to a click in the current buffer.
+
+A clickable element is highlighted while the mouse is over it, carries a
+help text, and carries the keymap that runs the click -- and the help
+text names the event that keymap binds, so that neither can drift away
+from the other without this failing."
+  (let* ((strings (modusregel-test--strings
+                   (modusregel-test--drawn-value element)))
+         (clickable (seq-filter (lambda (string)
+                                  (get-text-property 0 'local-map string))
+                                strings)))
+    (should (or clickable
+                (ert-fail (format "%s draws nothing clickable" element))))
+    (dolist (string clickable)
+      (should (eq 'mode-line-highlight
+                  (get-text-property 0 'mouse-face string)))
+      (let* ((help (get-text-property 0 'help-echo string))
+             (map (get-text-property 0 'local-map string))
+             (events (modusregel-test--mode-line-events map)))
+        (should (stringp help))
+        (should events)
+        (should (seq-some
+                 (lambda (event)
+                   (string-match-p
+                    (regexp-quote (replace-regexp-in-string
+                                   "^down-" "" (symbol-name event)))
+                    help))
+                 events))))))
+
+(ert-deftest modusregel-test-elements-react-to-the-mouse ()
+  "Every element a click can act on reacts to the mouse, in the state it draws."
+  (modusregel-test--in-buffer "modusregel-test-mouse"
+    (modusregel-test--assert-clickable 'modusregel-leading-expr)
+    (modusregel-test--assert-clickable 'modusregel-buffer-name-expr)
+    (modusregel-test--assert-clickable 'modusregel-major-mode-expr)
+    ;; The state elements, each in the state it is drawn in.
+    (set-buffer-modified-p t)
+    (modusregel-test--assert-clickable 'modusregel-buffer-modified-str)
+    (set-buffer-modified-p nil)
+    (setq buffer-read-only t)
+    (modusregel-test--assert-clickable 'modusregel-buffer-read-only-str)
+    (setq buffer-read-only nil)
+    (save-restriction
+      (narrow-to-region (point-min) 4)
+      (modusregel-test--assert-clickable 'modusregel-narrowed-expr))
+    (let ((default-directory "/ssh:someone@example.org:/tmp/"))
+      (modusregel-test--assert-clickable 'modusregel-remote-expr))
+    (let ((vc-mode " Git-master"))
+      (modusregel-test--assert-clickable 'modusregel-vc-expr))
+    ;; Eglot's menu is a keymap Eglot defines, so a stand-in one is enough
+    ;; to see the element carry it.
+    (let ((eglot-menu (make-sparse-keymap "Eglot"))
+          (modusregel--eglot-map nil))
+      (cl-letf (((symbol-function 'eglot-managed-p) (lambda () t)))
+        (modusregel-test--assert-clickable 'modusregel-eglot-expr)))
+    (let ((nyan-mode t))
+      (cl-letf (((symbol-function 'nyan-create) (lambda () "(>^.^<)")))
+        (modusregel-test--assert-clickable 'modusregel-nyan-expr)))))
+
+(ert-deftest modusregel-test-clicks-act-on-the-window-that-was-clicked ()
+  "A click acts on the buffer of the mode line it was made on.
+
+The mode line belongs to a window, and the window clicked is not always
+the selected one, which is what the commands are asked here to respect."
+  (let* ((window (selected-window))
+         (original (window-buffer window))
+         (buffer (get-buffer-create "modusregel-test-clicked")))
+    (unwind-protect
+        (progn
+          (set-window-buffer window buffer)
+          (with-current-buffer buffer
+            (insert "one\ntwo\nthree\n")
+            (set-buffer-modified-p nil)
+            (modusregel-toggle-modified (modusregel-test--event window))
+            (should (buffer-modified-p))
+            (modusregel-toggle-modified (modusregel-test--event window))
+            (should-not (buffer-modified-p))
+            (modusregel-toggle-read-only (modusregel-test--event window))
+            (should buffer-read-only)
+            (modusregel-toggle-read-only (modusregel-test--event window))
+            (should-not buffer-read-only)
+            (save-restriction
+              (narrow-to-region (point-min) 4)
+              (modusregel-widen (modusregel-test--event window))
+              (should-not (buffer-narrowed-p)))))
+      (set-window-buffer window original)
+      (kill-buffer buffer))))
+
+(ert-deftest modusregel-test-buffer-name-click-buries-the-buffer ()
+  "The buffer name buries the buffer whose mode line was clicked."
+  (let* ((window (selected-window))
+         (original (window-buffer window))
+         (buffer (get-buffer-create "modusregel-test-buried")))
+    (unwind-protect
+        (progn
+          (set-window-buffer window buffer)
+          (with-current-buffer buffer
+            (modusregel-bury-buffer (modusregel-test--event window))
+            (should-not (eq buffer (window-buffer window)))))
+      (set-window-buffer window original)
+      (kill-buffer buffer))))
 
 ;;; Turning the mode line on
 
@@ -481,10 +775,20 @@ BODY sees `original', the value `mode-line-format' had when it started."
       (should (modusregel-test--has-face-p drawn
                                             'modusregel-buffer-position-face))
       (should (equal "All" (modusregel-test--at-face
-                            drawn 'modusregel-buffer-position-face))))))
+                            drawn 'modusregel-buffer-position-face)))
+      ;; The items that answer the mouse carry their keymaps in a real
+      ;; drawing too, not only in the value the element computes.
+      (should (plist-get (modusregel-test--properties-at
+                          drawn modusregel-leading-str)
+                         'local-map))
+      (should (plist-get (modusregel-test--properties-at
+                          drawn "modusregel-test-render")
+                         'local-map))
+      (should (plist-get (modusregel-test--properties-at
+                          drawn "Fundamental")
+                         'local-map)))))
 
-(ert-deftest modusregel-test-render-buffer-states ()
-  "The whole mode line shows the state the buffer is really in."
+(ert-deftest modusregel-test-render-buffer-states ()  "The whole mode line shows the state the buffer is really in."
   :tags '(render)
   (skip-unless (modusregel-test--rendered-p))
   (modusregel-test--in-buffer "modusregel-test-render-states"
@@ -514,6 +818,21 @@ BODY sees `original', the value `mode-line-format' had when it started."
     (let ((mode-line-format modusregel-format))
       (should (string-match-p "modusregel-test-render-plain"
                               (modusregel-test--draw mode-line-format))))))
+
+(ert-deftest modusregel-test-render-lighters-and-process ()
+  "The lighters and the process of the buffer are drawn, and answer the mouse."
+  :tags '(render)
+  (skip-unless (modusregel-test--rendered-p))
+  (modusregel-test--in-buffer "modusregel-test-render-extras"
+    (abbrev-mode 1)
+    (setq mode-line-process (list ":run"))
+    (let ((drawn (modusregel-test--draw modusregel-format)))
+      (should (string-match-p "Abbrev" drawn))
+      (should (string-match-p ":run" drawn))
+      ;; The lighters answer the mouse in the drawing too.
+      (should (eq mode-line-minor-mode-keymap
+                  (plist-get (modusregel-test--properties-at drawn "Abbrev")
+                             'local-map))))))
 
 ;;; Running the render tests for real
 

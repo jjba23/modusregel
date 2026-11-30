@@ -7,6 +7,38 @@ All notable changes to this project will be documented in this file. Changes are
 
 This project adheres loosely to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
 
+* Unreleased
+
+This release is about the shape of the package rather than of the mode line: the
+one file became six, and a command that says what the line is drawing was added.
+
+*** Added
+
+- ~M-x modusregel-describe~ shows what each element draws in the buffer you are in: one line per element, in the order the line is drawn, saying either the text the element draws here or "nothing".  It is the answer to the question the package gets asked most -- why is this blank -- and ~C-h v~ on a line that says nothing takes you to the element that says why.
+
+*** Changed
+
+- The package is six files, each holding one kind of element and the helpers it draws on:
+
+  | File                         | Holds                                                                       |
+  |------------------------------+-----------------------------------------------------------------------------|
+  | ~modusregel-core.el~         | The customization group, and the two helpers a click is built on.           |
+  | ~modusregel-mouse.el~        | The commands a click runs, each acting on the window that was clicked.      |
+  | ~modusregel-elements.el~     | The line itself: lead, spacers, name, state, line, column, position.        |
+  | ~modusregel-context.el~      | Where the buffer is: project, major mode, process, lighters, input method.  |
+  | ~modusregel-integrations.el~ | The packages that may be absent: VC, Eglot, Flymake, Nyan.                  |
+  | ~modusregel.el~              | The format, and the mode that installs it.                                  |
+
+  ~(require 'modusregel)~ still loads everything, every variable and command keeps its name, and a file requires only the files above it in that table, so the dependency graph is a line rather than a web.
+- The gate compiles and checks the whole package: ~maak lint~ byte-compiles every file with warnings as errors and runs ~checkdoc~ over each of them, and CI byte-compiles ~modusregel*.el~, so a new file is covered the moment it exists.
+- The packaging recipes install every file of the package: the openSUSE spec, the Arch PKGBUILD, the Nix expression, the Debian ~elpa-modusregel.elpa~ list and the container image.
+
+*** Migration notes
+
+Read this only if you installed modusregel by putting ~modusregel.el~ somewhere yourself; the package managers, the Nix expression and the Guix channel need nothing.
+
+- The package is no longer a single file: ~modusregel.el~ requires the five files that sit next to it, so a copy of it alone loads nothing.  Install the package, or copy all six files into the same directory.
+
 * 0.10.0 (2026-11-30)
 
 This release gives the mode line a mouse, and the context a mode line is asked
@@ -15,20 +47,20 @@ process it is running and the input method in force.
 
 *** Added
 
-- The mode line reacts to the mouse.  Every element a click can act on is highlighted while hovered, says in its tooltip what it is and what a click does, and carries a keymap that does it: the 𝝺 opens the customization group, the ☍ opens the buffer's directory in Dired, the project name looks for a file in the project, the buffer name opens the buffer menu (and its third button buries the buffer), the ● toggles the modified flag, the ☡ toggles `read-only-mode`, `[narrow]` widens, the branch opens the VC menu, the prettified mode opens the major mode menu (with `describe-mode` on the middle button and the minor modes on the third), the 𝌤 opens Eglot's menu, the lighters open the menu of the minor mode clicked, the input method toggles it, and the Nyan Cat toggles `nyan-mode`.  The menus are Emacs' own, reused rather than rebuilt.  Flymake's counters were already clickable and still are.
-- The commands behind those clicks are in the package: `modusregel-toggle-modified`, `modusregel-toggle-read-only`, `modusregel-widen`, `modusregel-bury-buffer`, `modusregel-browse-directory`, `modusregel-customize`, `modusregel-toggle-nyan`, `modusregel-find-project-file`, `modusregel-project-dired` and `modusregel-toggle-input-method`.  Each acts on the buffer of the window that was clicked, which is not necessarily the selected one.
-- `modusregel-leading-expr`, which draws `modusregel-leading-str` with the mouse over it.  `modusregel-format` names it where it used to name the string, so the 𝝺 keeps opening the customization group even when the string itself is customized.
-- `modusregel-minor-modes-expr`, the lighters of the minor modes that are on.  The lighters are handed to `minor-mode-alist` rather than gathered by this package, so an entry draws its own lighter, says nothing when its mode is off, and the menu behind a click is `mode-line-minor-mode-keymap`.
-- `modusregel-project-expr`, the name of the project the buffer belongs to, with `project-find-file` on the first button and Dired on the root on the third.  The project is asked about once per directory and kept, because `project-current` walks up the tree and every `:eval` runs on each redisplay.
-- `modusregel-process-expr`, the buffer's `mode-line-process` drawn as the mode that runs the process wrote it, face and hover text included, so a compilation shows `:run` and `:exit [0]` with the colours Emacs gives them.
-- `modusregel-input-method-expr`, the input method in force, with the first button toggling it and the third describing it, and Emacs' own `mode-line-input-method-map` for the rest.
+- The mode line reacts to the mouse.  Every element a click can act on is highlighted while hovered, says in its tooltip what it is and what a click does, and carries a keymap that does it: the 𝝺 opens the customization group, the ☍ opens the buffer's directory in Dired, the project name looks for a file in the project, the buffer name opens the buffer menu (and its third button buries the buffer), the ● toggles the modified flag, the ☡ toggles ~read-only-mode~, ~[narrow]~ widens, the branch opens the VC menu, the prettified mode opens the major mode menu (with ~describe-mode~ on the middle button and the minor modes on the third), the 𝌤 opens Eglot's menu, the lighters open the menu of the minor mode clicked, the input method toggles it, and the Nyan Cat toggles ~nyan-mode~.  The menus are Emacs' own, reused rather than rebuilt.  Flymake's counters were already clickable and still are.
+- The commands behind those clicks are in the package: ~modusregel-toggle-modified~, ~modusregel-toggle-read-only~, ~modusregel-widen~, ~modusregel-bury-buffer~, ~modusregel-browse-directory~, ~modusregel-customize~, ~modusregel-toggle-nyan~, ~modusregel-find-project-file~, ~modusregel-project-dired~ and ~modusregel-toggle-input-method~.  Each acts on the buffer of the window that was clicked, which is not necessarily the selected one.
+- ~modusregel-leading-expr~, which draws ~modusregel-leading-str~ with the mouse over it.  ~modusregel-format~ names it where it used to name the string, so the 𝝺 keeps opening the customization group even when the string itself is customized.
+- ~modusregel-minor-modes-expr~, the lighters of the minor modes that are on.  The lighters are handed to ~minor-mode-alist~ rather than gathered by this package, so an entry draws its own lighter, says nothing when its mode is off, and the menu behind a click is ~mode-line-minor-mode-keymap~.
+- ~modusregel-project-expr~, the name of the project the buffer belongs to, with ~project-find-file~ on the first button and Dired on the root on the third.  The project is asked about once per directory and kept, because ~project-current~ walks up the tree and every ~:eval~ runs on each redisplay.
+- ~modusregel-process-expr~, the buffer's ~mode-line-process~ drawn as the mode that runs the process wrote it, face and hover text included, so a compilation shows ~:run~ and ~:exit [0]~ with the colours Emacs gives them.
+- ~modusregel-input-method-expr~, the input method in force, with the first button toggling it and the third describing it, and Emacs' own ~mode-line-input-method-map~ for the rest.
 
 *** Changed
 
-- The default format now draws the project, the process, the lighters and the input method.  Each of them draws nothing when there is nothing to say, so a buffer with no project and no process looks as it did, and a buffer with both now says so.  Remove an element from `modusregel-format` as with any other.
-- `modusregel-vc-expr` keeps the face VC puts on the branch, the one that says whether the file is edited, conflicted or up to date, and draws `modusregel-vc-face` over it.  The state therefore keeps the colour the theme gives it instead of being drawn in the mode line's own; the height is all this package adds.
-- `modusregel-major-mode-expr` gives the mode the prettified name stands for in its tooltip, so "ELisp" still says `emacs-lisp-mode` when hovered.
-- `modusregel-buffer-name-expr` says "No file visited" in a buffer that visits none, where it used to say nothing at all.
+- The default format now draws the project, the process, the lighters and the input method.  Each of them draws nothing when there is nothing to say, so a buffer with no project and no process looks as it did, and a buffer with both now says so.  Remove an element from ~modusregel-format~ as with any other.
+- ~modusregel-vc-expr~ keeps the face VC puts on the branch, the one that says whether the file is edited, conflicted or up to date, and draws ~modusregel-vc-face~ over it.  The state therefore keeps the colour the theme gives it instead of being drawn in the mode line's own; the height is all this package adds.
+- ~modusregel-major-mode-expr~ gives the mode the prettified name stands for in its tooltip, so "ELisp" still says ~emacs-lisp-mode~ when hovered.
+- ~modusregel-buffer-name-expr~ says "No file visited" in a buffer that visits none, where it used to say nothing at all.
 
 *** Documentation
 

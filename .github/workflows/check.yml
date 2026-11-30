@@ -38,12 +38,14 @@ jobs:
           sudo apt-get install --yes --no-install-recommends emacs-nox
           emacs --version
 
-      # `maak lint', first half: every byte-compiler warning is an error.
+      # `maak lint', first half: every byte-compiler warning is an error, in
+      # every file of the package.  The shell expands the glob, so a new file
+      # is checked the moment it exists.
       - name: Byte-compile with warnings as errors
         run: >
           emacs -Q --batch -L . -L test
           --eval "(setq byte-compile-error-on-warn t)"
-          -f batch-byte-compile modusregel.el test/modusregel-test.el
+          -f batch-byte-compile modusregel*.el test/modusregel-test.el
 
       # `maak lint', second half: checkdoc findings fail the run.
       - name: Checkdoc
@@ -54,11 +56,11 @@ jobs:
       # silent: the mode still loads when required, it just stops autoloading.
       - name: Autoload cookies
         run: |
-          if grep -q '^;;; ###autoload' modusregel.el; then
+          if grep -q '^;;; ###autoload' modusregel*.el; then
             echo "a space crept into the autoload cookies" >&2
             exit 1
           fi
-          grep -c '^;;;###autoload' modusregel.el
+          grep -c '^;;;###autoload' modusregel*.el
 
       # `maak test'.  The suite gives a second Emacs a terminal through
       # `script', so the render tests draw a real mode line here too.

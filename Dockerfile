@@ -19,10 +19,11 @@ RUN --mount=type=cache,target=/var/cache/zypp \
     zypper --non-interactive install --no-recommends emacs; \
     zypper clean --all
 
-COPY modusregel.el ./
+COPY modusregel-core.el modusregel-mouse.el modusregel-elements.el \
+     modusregel-context.el modusregel-integrations.el modusregel.el ./
 
 RUN set -eu; \
-    emacs -Q --batch -f batch-byte-compile "modusregel.el"
+    emacs -Q --batch -f batch-byte-compile *.el
 
 # ----------------------------------------------------------------------
 # Runtime
@@ -47,8 +48,7 @@ RUN --mount=type=cache,target=/var/cache/zypp \
     zypper --non-interactive install --no-recommends emacs; \
     zypper clean --all
 
-COPY --from=builder /src/modusregel.el /usr/share/emacs/site-lisp/modusregel.el
-COPY --from=builder /src/modusregel.elc /usr/share/emacs/site-lisp/modusregel.elc
+COPY --from=builder /src/*.el /src/*.elc /usr/share/emacs/site-lisp/
 
 ENTRYPOINT ["emacs"]
 CMD ["-nw"]

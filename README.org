@@ -143,7 +143,7 @@ modusregel is a third thing: a ~mode-line-format~ written out of named variables
 - *Colours:* whatever the active theme gives the mode line. This package sets heights and never a colour, so no ~modusregel-theme~ exists and none is needed.
 - *Separators:* none. The line is spaced, not boxed, so there is nothing to scale on a HiDPI frame and no theme of separators to choose between.
 - *Drawing:* Emacs' own redisplay, through the same ~%c~ constructs and ~:eval~ forms the built-in mode line uses. No images, no timers, nothing computed per frame.
-- *Configuration:* every part of the line is a ~defcustom~ that can be moved, left out or added by name in an ordinary list; the package is one file of plain Lisp, and ~M-x customize-group RET modusregel~ shows all of it.
+- *Configuration:* every part of the line is a ~defcustom~ that can be moved, left out or added by name in an ordinary list; the package is six files of plain Lisp, and ~M-x customize-group RET modusregel~ shows all of it.
 - *Mouse:* hovering explains, clicking acts, and the menus are Emacs' own -- the buffer menu, the major mode menu, the minor mode menu, the VC menu, Eglot's.
 - *Parity, as of this release:* buffer name and state, position, version control, major mode, minor modes, project, process, input method, LSP and Flymake are all drawn, and everything that can be absent says nothing when it is.
 
@@ -272,6 +272,8 @@ in
 
 ~M-x customize-group RET modusregel RET~ shows every element, what it draws, and what changing it does.
 
+When the line is shorter than expected, ~M-x modusregel-describe~ answers why: it opens a report with one line per element, in the order the line is drawn, saying either the text the element draws in this buffer or ~nothing~. An element that draws nothing is one whose condition does not hold here -- no project, no process, no unsaved changes -- and the report is the shortest way to find which one it is. ~C-h v~ on the element says what it is for.
+
 Because ~modusregel-format~ holds the names of the elements rather than their values, the mode line resolves them when it draws: changing ~modusregel-leading-str~, from Customize or from Lisp, is visible at the next redisplay. There is nothing to reload.
 
 The format is an ordinary list, so it can be edited as one. Ways of changing what is drawn, in the order they are usually wanted:
@@ -382,6 +384,26 @@ https://codeberg.org/jjba23/heks-emacs/src/branch/trunk/src/modules/emacs-core.e
 
 -------------------------------
 
+* The package, file by file
+:PROPERTIES:
+:CUSTOM_ID: the-package-file-by-file
+:END:
+
+modusregel is six files, and loading one of them — ~modusregel.el~ — loads the rest. The split follows what an element has to say, so each file holds one kind of element and the helpers it draws on, and depends on nothing above it in this table.
+
+| File                         | Holds                                                                     |
+|------------------------------+---------------------------------------------------------------------------|
+| ~modusregel-core.el~         | The customization group, and the two helpers a click is built on.         |
+| ~modusregel-mouse.el~        | The commands a click runs, each acting on the window that was clicked.    |
+| ~modusregel-elements.el~     | The line itself: lead, spacers, name, state, line, column, position.      |
+| ~modusregel-context.el~      | Where the buffer is: project, major mode, process, lighters, input method. |
+| ~modusregel-integrations.el~ | The packages that may be absent: VC, Eglot, Flymake, Nyan.                |
+| ~modusregel.el~              | The format, and the mode that installs it.                                |
+
+Two rules keep the split honest: a file requires only what is below it in the table, and everything a user can set stays a ~defcustom~ in the file that draws it, so ~C-h v~ takes you to the code that uses it.
+
+-------------------------------
+
 * Testing and development
 :PROPERTIES:
 :CUSTOM_ID: testing-and-development
@@ -396,11 +418,11 @@ maak
 ~maak~ on its own runs ~check~, which:
 
 1. checks that every copy of the version agrees with the package header;
-2. byte-compiles the package *and* its test suite with warnings turned into errors, so a new warning fails the gate;
-3. enforces ~checkdoc~, which reports findings and exits non-zero when there is one;
+2. byte-compiles every file of the package *and* its test suite with warnings turned into errors, so a new warning fails the gate;
+3. enforces ~checkdoc~ over every file, reporting findings and exiting non-zero when there is one;
 4. runs the ERT suite.
 
-The suite checks the shape of the package — that every element is documented, used, marked as the mode line requires, and draws a valid construct; that every custom value matches the type it declares; that no face inherits from a face that does not exist — and then it draws the mode line, element by element and whole. It also checks the mouse: that every element a click can act on carries the highlight, a help text and a keymap, that the help text names the very event that keymap binds, and that the commands behind them act on the window that was clicked rather than on whichever buffer happens to be current.
+The suite checks the shape of the package — that every element is documented, used, marked as the mode line requires, and draws a valid construct; that every custom value matches the type it declares; that no face inherits from a face that does not exist — and then it draws the mode line, element by element and whole. It also checks the mouse: that every element a click can act on carries the highlight, a help text and a keymap, that the help text names the very event that keymap binds, and that the commands behind them act on the window that was clicked rather than on whichever buffer happens to be current. And it checks ~modusregel-describe~, which reports what each element draws in a buffer, in a batch Emacs where it can only report that nothing is drawn, and in the terminal Emacs where it draws for real.
 
 That last part needs care, because ~format-mode-line~ returns an empty string in a noninteractive Emacs: those tests skip in the batch run, and the suite runs them again for real in a second Emacs given a terminal of its own, failing if any of them fails there. Nothing about the mode line is taken on trust.
 

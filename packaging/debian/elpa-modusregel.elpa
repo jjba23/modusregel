@@ -1,1 +1,6 @@
 modusregel.el
+modusregel-core.el
+modusregel-mouse.el
+modusregel-elements.el
+modusregel-context.el
+modusregel-integrations.el

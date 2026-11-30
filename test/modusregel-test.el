@@ -707,6 +707,41 @@ the selected one, which is what the commands are asked here to respect."
       (set-window-buffer window original)
       (kill-buffer buffer))))
 
+;;; Saying what the line draws
+
+(ert-deftest modusregel-test-describe ()
+  "The report names every element, in the order the line is drawn."
+  (modusregel-test--in-buffer "modusregel-test-describe"
+    (let ((report (modusregel-describe)))
+      (unwind-protect
+          (with-current-buffer report
+            (let ((text (buffer-string)))
+              (should (string-match-p "modusregel-test-describe" text))
+              (dolist (element modusregel--format-elements)
+                (should (string-match-p (regexp-quote (symbol-name element))
+                                        text)))
+              ;; A batch Emacs cannot draw, so nothing is what it reports.
+              (should (string-match-p
+                       (concat (symbol-name 'modusregel-buffer-modified-str)
+                               "[ \t]+nothing")
+                       text))))
+        (kill-buffer report)))))
+
+(ert-deftest modusregel-test-describe-describes-the-buffer-it-was-asked-about ()
+  "The report describes the buffer current when the command ran.
+
+Describing the report buffer would describe a buffer that is being
+written to, and every element in it would say nothing."
+  (modusregel-test--in-buffer "modusregel-test-describe-asked"
+    (let ((report (modusregel-describe)))
+      (unwind-protect
+          (with-current-buffer report
+            (should (string-match-p "modusregel-test-describe-asked"
+                                    (buffer-string)))
+            (should-not (string-match-p "\\*modusregel\\*"
+                                        (buffer-string))))
+        (kill-buffer report)))))
+
 ;;; Turning the mode line on
 
 (defmacro modusregel-test--with-the-mode-reset (&rest body)
@@ -833,6 +868,21 @@ BODY sees `original', the value `mode-line-format' had when it started."
       (should (eq mode-line-minor-mode-keymap
                   (plist-get (modusregel-test--properties-at drawn "Abbrev")
                              'local-map))))))
+
+(ert-deftest modusregel-test-render-describe ()
+  "The report shows the text each element really draws in a buffer."
+  :tags '(render)
+  (skip-unless (modusregel-test--rendered-p))
+  (modusregel-test--in-buffer "modusregel-test-render-describe"
+    (setq buffer-read-only t)
+    (let ((report (modusregel-describe)))
+      (unwind-protect
+          (with-current-buffer report
+            (should (string-match-p
+                     (concat (symbol-name 'modusregel-buffer-read-only-str)
+                             "[ \t]+\" ☡\"")
+                     (buffer-string))))
+        (kill-buffer report)))))
 
 ;;; Running the render tests for real
 

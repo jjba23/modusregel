@@ -8,11 +8,16 @@ should say and currently does not.
 
 ## Where modusregel is today
 
-One file, `modusregel.el`, Emacs 29.1 and later, `lexical-binding: t`, MIT, no
-dependencies at all. `modusregel-mode` is a global minor mode that makes
-`modusregel-format` the default `mode-line-format` and puts back the previous
-value when disabled, remembering it exactly once so that enabling twice cannot
-record the package's own format as the thing to restore.
+Six files, Emacs 29.1 and later, `lexical-binding: t`, MIT, no dependencies at
+all: `modusregel-core.el` for the group and the mouse plumbing,
+`modusregel-mouse.el` for the commands a click runs, `modusregel-elements.el`
+for the line itself, `modusregel-context.el` for what the buffer belongs to,
+`modusregel-integrations.el` for the packages that may be absent, and
+`modusregel.el` for the format and the mode. Loading that last one loads the
+rest, and a file requires only what is above it. `modusregel-mode` is a global
+minor mode that makes `modusregel-format` the default `mode-line-format` and
+puts back the previous value when disabled, remembering it exactly once so that
+enabling twice cannot record the package's own format as the thing to restore.
 
 Twenty-two elements, each a `defcustom` whose value the mode line resolves at
 redisplay: the 𝝺 lead, the remote `☍`, the project the buffer belongs to, the
@@ -23,7 +28,9 @@ buffer is running, `𝌤` for Eglot, the minor mode lighters, the input method, 
 Flymake counters, and `nyan-mode`'s cat as an opt-in. Every element a click can
 act on carries Emacs' three mouse properties, so hovering explains the item and
 clicking acts on the buffer of the window the mode line belongs to, with Emacs'
-own menus reused rather than rebuilt. 44 ERT tests, a `checkdoc` gate that turns
+own menus reused rather than rebuilt. `M-x modusregel-describe` says, for the
+buffer you are in, what each element draws and which ones draw nothing. 47 ERT
+tests, a `checkdoc` gate that turns
 findings into a non-zero exit, and a byte-compile of the package *and* its suite
 with warnings as errors.
 
@@ -116,9 +123,6 @@ nobody has seen.
 - **`modusregel-major-mode-alist` grown from the modes actually loaded**, so a
   package's own mode name is prettified without waiting for a release here. The
   hard part is doing it without an eager `require` of anything.
-- **A `modusregel-debug` command** that prints, for the current buffer, what each
-  element resolves to and why — the mode line equivalent of `M-x
-  describe-face`, and the answer to "why is this blank".
 
 ## Contributions that would move the needle
 
@@ -132,8 +136,9 @@ nobody has seen.
    and `mode-line-eol-desc` the way the mouse work reused the other maps.
 4. **The gallery page.** No Emacs Lisp at all, and it is what converts a reader
    comparing four mode-line packages.
-5. **A `modusregel-debug` reporter.** Small, and it answers the support question
-   that costs the author the most time: "my mode line is empty".
+5. **An element for the region, while it is active.** Small, and it answers the
+   question a mode line gets asked at least once a session: how much is
+   selected.
 6. **A version-check test for the new packaging copies** as they appear, since
    `maak version-check` already holds the spec, the PKGBUILD, the README and the
    Debian changelog to the `Version:` header.

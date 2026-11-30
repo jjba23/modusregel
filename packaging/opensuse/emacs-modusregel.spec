@@ -33,11 +33,12 @@ so each element can be changed, reordered or left out.
 %autosetup -n modusregel-%{version}
 
 %build
-emacs -Q --batch -f batch-byte-compile modusregel.el
+# Every file of the package: modusregel.el requires the rest.
+emacs -Q --batch -f batch-byte-compile *.el
 
 %install
 install -d %{buildroot}%{_datadir}/emacs/site-lisp
-install -m 0644 modusregel.el modusregel.elc %{buildroot}%{_datadir}/emacs/site-lisp/
+install -m 0644 *.el *.elc %{buildroot}%{_datadir}/emacs/site-lisp/
 
 # The terminal render test needs a TTY and times out in a build chroot, so the ERT suite is not run.
 # %check omitted.
@@ -46,6 +47,16 @@ install -m 0644 modusregel.el modusregel.elc %{buildroot}%{_datadir}/emacs/site-
 %license LICENSE
 %doc README.org NEWS.org
 %{_datadir}/emacs/site-lisp/modusregel.el
+%{_datadir}/emacs/site-lisp/modusregel-core.el
+%{_datadir}/emacs/site-lisp/modusregel-mouse.el
+%{_datadir}/emacs/site-lisp/modusregel-elements.el
+%{_datadir}/emacs/site-lisp/modusregel-context.el
+%{_datadir}/emacs/site-lisp/modusregel-integrations.el
 %{_datadir}/emacs/site-lisp/modusregel.elc
+%{_datadir}/emacs/site-lisp/modusregel-core.elc
+%{_datadir}/emacs/site-lisp/modusregel-mouse.elc
+%{_datadir}/emacs/site-lisp/modusregel-elements.elc
+%{_datadir}/emacs/site-lisp/modusregel-context.elc
+%{_datadir}/emacs/site-lisp/modusregel-integrations.elc
 
 %changelog

@@ -32,7 +32,17 @@
 (define emacs-command
   (or (getenv "EMACS") "emacs"))
 
-;; The package itself.
+;; The package itself, in the order it compiles: the files that require
+;; nothing but the core first, then the one that requires them all -- which
+;; is also the one Emacs reads the version from.
+(define package-files
+  '("modusregel-core.el"
+    "modusregel-mouse.el"
+    "modusregel-elements.el"
+    "modusregel-context.el"
+    "modusregel-integrations.el"
+    "modusregel.el"))
+
 (define source-file
   "modusregel.el")
 
@@ -42,7 +52,8 @@
 
 ;; What byte-compilation leaves behind.
 (define compiled-files
-  '("modusregel.elc" "test/modusregel-test.elc"))
+  (append (map (lambda (file) (string-append file "c")) package-files)
+          (list (string-append test-file "c"))))
 
 ;; ====== The version's copies ======
 ;;
@@ -248,9 +259,11 @@ says `Sync with upstream', which the release that cuts it makes specific."
 ;; ====== Maak tasks ======
 
 (define (compile)
-  "Byte-compile the package and its test suite."
-  (run (list emacs-command "-Q" "--batch" "-L" "." "-L" "test"
-             "-f" "batch-byte-compile" source-file test-file)
+  "Byte-compile every file of the package, and its test suite."
+  (run (append (list emacs-command "-Q" "--batch" "-L" "." "-L" "test"
+                     "-f" "batch-byte-compile")
+               package-files
+               (list test-file))
        #:verbose? #t))
 
 (define (test)
@@ -267,9 +280,11 @@ failure there is a failure of this task."
 
 (define (lint)
   "Compile with warnings turned into errors, then enforce checkdoc."
-  (run (list emacs-command "-Q" "--batch" "-L" "." "-L" "test"
-             "--eval" "(setq byte-compile-error-on-warn t)"
-             "-f" "batch-byte-compile" source-file test-file)
+  (run (append (list emacs-command "-Q" "--batch" "-L" "." "-L" "test"
+                     "--eval" "(setq byte-compile-error-on-warn t)"
+                     "-f" "batch-byte-compile")
+               package-files
+               (list test-file))
        #:verbose? #t)
   (run (list emacs-command "-Q" "--batch" "-L" "."
              "-l" "test/modusregel-checkdoc.el")

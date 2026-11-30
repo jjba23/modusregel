@@ -15,10 +15,22 @@
 ;; non-zero when there is at least one, turning checkdoc into a real
 ;; quality gate.  The warnings are still printed, through the original
 ;; reporting function.
+;;
+;; The package is six files, so every one of them is checked: a file that
+;; is never checked is a file whose docstrings drift.
 
 ;;; Code:
 
 (require 'checkdoc)
+
+(defvar modusregel-checkdoc--files
+  '("modusregel.el"
+    "modusregel-core.el"
+    "modusregel-mouse.el"
+    "modusregel-elements.el"
+    "modusregel-context.el"
+    "modusregel-integrations.el")
+  "The files of the package, each of which is checked.")
 
 (let ((count 0)
       (original checkdoc-create-error-function))
@@ -26,10 +38,11 @@
         (lambda (text start end &optional unfixable)
           (setq count (1+ count))
           (funcall original text start end unfixable)))
-  (checkdoc-file (symbol-name 'modusregel.el))
+  (dolist (file modusregel-checkdoc--files)
+    (checkdoc-file file))
   (if (> count 0)
       (progn
-        (message "checkdoc: %d finding(s) in modusregel.el" count)
+        (message "checkdoc: %d finding(s) in the package" count)
         (kill-emacs 1))
     (message "checkdoc: clean")))
 

@@ -15,7 +15,7 @@ depends=('emacs')
 makedepends=('emacs')
 checkdepends=('emacs')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('ff0ec7e0a950642e6667ebbbd6fac8a19197ca4a9ca423aa0020ea940bf20af8')
+sha256sums=('68590ae74c83221573bfc94a90ca9c08143c05ab6ef2bdfaa3da5dd9b0f51cda')
 
 # The forge names the unpacked directory after the repository and the tag, not
 # after the tarball ($pkgname-$pkgver), so every step enters it by hand.

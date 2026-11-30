@@ -4,7 +4,7 @@
 
 ;; SPDX-License-Identifier: MIT
 
-;; Version: 0.11.0
+;; Version: 0.11.1
 ;; Author: Josep Bigorra <jjbigorra@gmail.com>
 ;; Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 ;; URL: https://github.com/jjba23/modusregel

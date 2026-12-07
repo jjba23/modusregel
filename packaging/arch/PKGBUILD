@@ -5,7 +5,7 @@
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 pkgname=emacs-modusregel
-pkgver=0.11.2
+pkgver=0.11.3
 pkgrel=1
 pkgdesc="Mode line customizations for Emacs"
 arch=('any')

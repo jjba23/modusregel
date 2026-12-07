@@ -16,7 +16,7 @@
 #
 
 Name:           emacs-modusregel
-Version:        0.11.2
+Version:        0.11.3
 Release:        0
 Summary:        Mode line customizations for Emacs
 License:        MIT
@@ -60,5 +60,7 @@ install -m 0644 *.el *.elc %{buildroot}%{_datadir}/emacs/site-lisp/
 %{_datadir}/emacs/site-lisp/modusregel-integrations.elc
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.11.3
+- Put the release entry where the releases begin, above the older ones.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.11.2
 - The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
